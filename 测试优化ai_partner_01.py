@@ -312,7 +312,12 @@ if 'session_has_content' not in st.session_state:
     st.session_state.session_has_content = False  # 标记当前会话是否有实际内容
 
 # ===================== 全局前置密钥校验 =====================
-api_key = os.environ.get('DEEPSEEK_API_KEY')
+#api_key = os.environ.get('DEEPSEEK_API_KEY')
+if "DEEPSEEK_API_KEY" in st.secrets:
+    api_key = st.secrets["DEEPSEEK_API_KEY"]
+else:
+    api_key = os.environ.get('DEEPSEEK_API_KEY')
+
 if not api_key:
     st.error("❌ 未检测到DeepSeek API密钥，请配置环境变量DEEPSEEK_API_KEY后重启程序！")
     st.stop()
