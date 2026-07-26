@@ -274,8 +274,8 @@ def delete_session(session_name):
 
 def get_ai_response(message_list, system_content, retry_times=3):
     """带网络重试、超时保护的模型调用封装，避免页面崩溃"""
-    api_key = os.environ.get('DEEPSEEK_API_KEY')
-    client = OpenAI(api_key=api_key, base_url="https://api.deepseek.com")
+    #api_key = os.environ.get('DEEPSEEK_API_KEY')
+    #client = OpenAI(api_key=api_key, base_url="https://api.deepseek.com")
     for i in range(retry_times):
         try:
             response = client.chat.completions.create(
