@@ -202,7 +202,6 @@ def generate_session_name():
     
  #读取浏览器localStorage
 def local_storage_get(key):
-    def local_storage_get(key):
     js_code = f"JSON.parse(localStorage.getItem('{key}'))"
     # ✅ 新增唯一key，使用存储键名区分
     res = st_javascript(js_code, key=f"ls_get_{key}")
@@ -219,7 +218,7 @@ def local_storage_set(key, data):
 def local_storage_remove(key):
     js_code = f"localStorage.removeItem('{key}')"
  # ✅ 新增唯一key
-    st_javascript(js_code,key=f"ls_del_{key})
+    st_javascript(js_code,key=f"ls_del_{key}")
 
 # 获取当前用户全部会话列表（本地存储）
 def load_sessions():
@@ -259,6 +258,8 @@ def save_session():
     all_sessions[sess_id] = save_data
     local_storage_set("chat_all_sessions", all_sessions)
     st.session_state.last_save_time = now
+    if "cached_session_list" in st.session_state:
+        del st.session_state["cached_session_list"]
 
 # def load_sessions():
 #     """读取全部历史会话，倒序排序，修复原循环提前return致命BUG"""
@@ -275,40 +276,40 @@ def save_session():
 #     return session_list# 加载指定本地会话
     
 # 加载指定本地会话
-# def load_session(session_name):
-#     all_sessions = local_storage_get("chat_all_sessions")
-#     if session_name not in all_sessions:
-#         st.error("会话不存在")
-#         return
-#     data = all_sessions[session_name]
-#     st.session_state.messages = data.get("messages", [])
-#     st.session_state.nick_name = data.get("nick_name", "小甜甜")
-#     st.session_state.chractor = data.get("chractor", "活泼开朗的东北姑娘")
-#     st.session_state.current_session = session_name
-#     st.session_state.session_has_content = True
-
 def load_session(session_name):
-    """加载会话，损坏文件自动兜底恢复默认配置"""
-    try:
-        user_uid = get_user_uid()
-        file_path = os.path.join("sessions",user_uid, f"{session_name}.json")
-        if not os.path.exists(file_path):
-            st.error("目标会话文件不存在")
-            return
-        with open(file_path, "r", encoding="utf-8") as f:
-            session_data = json.load(f)
-        st.session_state.messages = session_data.get("messages", [])
-        st.session_state.nick_name = session_data.get("nick_name", "小甜甜")
-        st.session_state.chractor = session_data.get("chractor", "活泼开朗的东北姑娘")
-        st.session_state.current_session = session_name
-        st.session_state.session_has_content = True  # 加载已有内容的会话
-        return session_data
-    except Exception as e:
-        st.error(f"加载会话失败：{str(e)}，已自动恢复默认配置")
-        st.session_state.messages = []
-        st.session_state.nick_name = "小甜甜"
-        st.session_state.chractor = "活泼开朗的东北姑娘"
-        st.session_state.current_session = generate_session_name()
+    all_sessions = local_storage_get("chat_all_sessions")
+    if session_name not in all_sessions:
+        st.error("会话不存在")
+        return
+    data = all_sessions[session_name]
+    st.session_state.messages = data.get("messages", [])
+    st.session_state.nick_name = data.get("nick_name", "小甜甜")
+    st.session_state.chractor = data.get("chractor", "活泼开朗的东北姑娘")
+    st.session_state.current_session = session_name
+    st.session_state.session_has_content = True
+
+# def load_session(session_name):
+#     """加载会话，损坏文件自动兜底恢复默认配置"""
+#     try:
+#         user_uid = get_user_uid()
+#         file_path = os.path.join("sessions",user_uid, f"{session_name}.json")
+#         if not os.path.exists(file_path):
+#             st.error("目标会话文件不存在")
+#             return
+#         with open(file_path, "r", encoding="utf-8") as f:
+#             session_data = json.load(f)
+#         st.session_state.messages = session_data.get("messages", [])
+#         st.session_state.nick_name = session_data.get("nick_name", "小甜甜")
+#         st.session_state.chractor = session_data.get("chractor", "活泼开朗的东北姑娘")
+#         st.session_state.current_session = session_name
+#         st.session_state.session_has_content = True  # 加载已有内容的会话
+#         return session_data
+#     except Exception as e:
+#         st.error(f"加载会话失败：{str(e)}，已自动恢复默认配置")
+#         st.session_state.messages = []
+#         st.session_state.nick_name = "小甜甜"
+#         st.session_state.chractor = "活泼开朗的东北姑娘"
+#         st.session_state.current_session = generate_session_name()
 
 # 删除本地会话
 def delete_session(session_name):
@@ -320,6 +321,8 @@ def delete_session(session_name):
         st.session_state.messages = []
         st.session_state.current_session = generate_session_name()
         st.session_state.session_has_content = False
+    if "cached_session_list" in st.session_state:
+        del st.session_state["cached_session_list"]
 
 def get_ai_response(message_list, system_content, retry_times=3):
     """带网络重试、超时保护的模型调用封装，避免页面崩溃"""
