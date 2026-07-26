@@ -5,11 +5,13 @@ import json
 from openai import OpenAI
 from datetime import datetime
 from requests.exceptions import RequestException
+ #数据保存在用户本地，减少服务器压力
+from streamlit_javascript import st_javascript  
 
 # 开发调试开关
 DEBUG_MODE = os.environ.get("DEBUG", "True") == "True"
 if DEBUG_MODE:
-    print("-------》重新执行此文件，渲染展示页面")
+   # print("-------》重新执行此文件，渲染展示页面")
 
 # ===================== 页面全局基础配置 =====================
 st.set_page_config(
@@ -22,6 +24,10 @@ st.set_page_config(
         'About': "# AI智能伴侣\n专属私人情感陪伴对话工具"
     }
 )
+
+# 【新增】本地存储隐私提示
+st.info("💡 隐私说明：全部聊天记录仅保存在你当前浏览器本地，服务器不存储对话，清除浏览器缓存后会话丢失。")
+
 
 # ===================== 温馨可爱粉色主题全局CSS =====================
 st.markdown("""
@@ -193,58 +199,85 @@ hr {
 def generate_session_name():
     """跨平台兼容会话ID，规避Windows冒号非法字符"""
     return datetime.now().strftime("%Y-%m-%d_%H_%M_%S")
+    
+ #读取浏览器localStorage
+def local_storage_get(key):
+    js_code = f"JSON.parse(localStorage.getItem('{key}'))"
+    res = st_javascript(js_code)
+    return res if res is not None else {}
 
-def get_user_uid():
+# 写入浏览器localStorage
+def local_storage_set(key, data):
+    json_str = json.dumps(data, ensure_ascii=False)
+    js_code = f"localStorage.setItem('{key}', JSON.stringify({json_str}))"
+    st_javascript(js_code)
+
+# 删除localStorage指定key
+def local_storage_remove(key):
+    js_code = f"localStorage.removeItem('{key}')"
+    st_javascript(js_code)
+
+# 获取当前用户全部会话列表（本地存储）
+def load_sessions():
+    all_data = local_storage_get("chat_all_sessions")
+    session_list = list(all_data.keys()) if isinstance(all_data, dict) else []
+    session_list.sort(reverse=True)
+    return session_list
+
+#def get_user_uid():
     #给每个浏览器访客生成独立唯一ID，持久在当前标签会话
-    if "user_uid" not in st.session_state:
-        st.session_state.user_uid = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    return st.session_state.user_uid   
+   # if "user_uid" not in st.session_state:
+       # st.session_state.user_uid = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+  #  return st.session_state.user_uid   
 
+# 保存当前会话到浏览器本地
 def save_session():
-    """防抖保存会话，空会话不生成文件，限制单会话最大50轮对话"""
-    # 空会话不保存文件
     if not st.session_state.session_has_content:
         return
     now = time.time()
     if now - st.session_state.last_save_time < 5:
         return
-    if not st.session_state.current_session:
-        return
-    try:
-        session_data = {
-            "nick_name": st.session_state.nick_name,
-            "chractor": st.session_state.chractor,
-            "current_session": st.session_state.current_session,
-            "messages": st.session_state.messages,
-            "update_time": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        }
-        if len(session_data["messages"]) > 50:
-            session_data["messages"] = session_data["messages"][-50:]
-        #区分用户文件夹
-        user_uid = get_user_uid()
-        session_dir = os.path.join("sessions", user_uid)
-        if not os.path.exists(session_dir):
-            os.makedirs(session_dir)
-        file_path = os.path.join(session_dir, f"{st.session_state.current_session}.json")
-        with open(file_path, "w", encoding="utf-8") as f:
-            json.dump(session_data, f, ensure_ascii=False, indent=2)
-        st.session_state.last_save_time = now
-    except Exception as e:
-        st.error(f"会话保存失败：{str(e)}")
+    sess_id = st.session_state.current_session
+    save_data = {
+        "nick_name": st.session_state.nick_name,
+        "chractor": st.session_state.chractor,
+        "messages": st.session_state.messages,
+        "update_time": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    }
+    # 读取全部会话，覆盖当前会话
+    all_sessions = local_storage_get("chat_all_sessions")
+    if not isinstance(all_sessions, dict):
+        all_sessions = {}
+    all_sessions[sess_id] = save_data
+    local_storage_set("chat_all_sessions", all_sessions)
+    st.session_state.last_save_time = now
 
-def load_sessions():
-    """读取全部历史会话，倒序排序，修复原循环提前return致命BUG"""
-    session_list = []
-    user_uid = get_user_uid()
-    session_dir = os.path.join("sessions", user_uid)
-    if os.path.exists(session_dir):
-        file_list = os.listdir(session_dir)
-        for filename in file_list:
-            if filename.endswith(".json"):
-                session_name = filename[:-5]
-                session_list.append(session_name)
-        session_list.sort(reverse=True)
-    return session_list
+# def load_sessions():
+#     """读取全部历史会话，倒序排序，修复原循环提前return致命BUG"""
+#     session_list = []
+#     user_uid = get_user_uid()
+#     session_dir = os.path.join("sessions", user_uid)
+#     if os.path.exists(session_dir):
+#         file_list = os.listdir(session_dir)
+#         for filename in file_list:
+#             if filename.endswith(".json"):
+#                 session_name = filename[:-5]
+#                 session_list.append(session_name)
+#         session_list.sort(reverse=True)
+#     return session_list# 加载指定本地会话
+    
+# 加载指定本地会话
+# def load_session(session_name):
+#     all_sessions = local_storage_get("chat_all_sessions")
+#     if session_name not in all_sessions:
+#         st.error("会话不存在")
+#         return
+#     data = all_sessions[session_name]
+#     st.session_state.messages = data.get("messages", [])
+#     st.session_state.nick_name = data.get("nick_name", "小甜甜")
+#     st.session_state.chractor = data.get("chractor", "活泼开朗的东北姑娘")
+#     st.session_state.current_session = session_name
+#     st.session_state.session_has_content = True
 
 def load_session(session_name):
     """加载会话，损坏文件自动兜底恢复默认配置"""
@@ -269,19 +302,16 @@ def load_session(session_name):
         st.session_state.chractor = "活泼开朗的东北姑娘"
         st.session_state.current_session = generate_session_name()
 
+# 删除本地会话
 def delete_session(session_name):
-    """删除会话，删除当前会话后不自动保存空文件"""
-    try:
-        user_uid = get_user_uid()
-        file_path = os.path.join("sessions",user_uid, f"{session_name}.json")
-        if os.path.exists(file_path):
-            os.remove(file_path)
-            if session_name == st.session_state.current_session:
-                st.session_state.messages = []
-                st.session_state.current_session = generate_session_name()
-                st.session_state.session_has_content = False
-    except Exception as e:
-        st.error(f"删除会话失败：{str(e)}")
+    all_sessions = local_storage_get("chat_all_sessions")
+    if session_name in all_sessions:
+        del all_sessions[session_name]
+        local_storage_set("chat_all_sessions", all_sessions)
+    if session_name == st.session_state.current_session:
+        st.session_state.messages = []
+        st.session_state.current_session = generate_session_name()
+        st.session_state.session_has_content = False
 
 def get_ai_response(message_list, system_content, retry_times=3):
     """带网络重试、超时保护的模型调用封装，避免页面崩溃"""
@@ -321,8 +351,8 @@ if 'last_save_time' not in st.session_state:
     st.session_state.last_save_time = 0
 if 'session_has_content' not in st.session_state:
     st.session_state.session_has_content = False  # 标记当前会话是否有实际内容
-if "user_uid" not in st.session_state:
-    get_user_uid()
+# if "user_uid" not in st.session_state:
+#     get_user_uid()
 
 # ===================== 全局前置密钥校验 =====================
 #api_key = os.environ.get('DEEPSEEK_API_KEY')
