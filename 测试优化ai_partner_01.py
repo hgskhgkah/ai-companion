@@ -202,26 +202,34 @@ def generate_session_name():
     
  #读取浏览器localStorage
 def local_storage_get(key):
+    def local_storage_get(key):
     js_code = f"JSON.parse(localStorage.getItem('{key}'))"
-    res = st_javascript(js_code)
+    # ✅ 新增唯一key，使用存储键名区分
+    res = st_javascript(js_code, key=f"ls_get_{key}")
     return res if res is not None else {}
 
 # 写入浏览器localStorage
 def local_storage_set(key, data):
     json_str = json.dumps(data, ensure_ascii=False)
     js_code = f"localStorage.setItem('{key}', JSON.stringify({json_str}))"
-    st_javascript(js_code)
+    # ✅ 新增唯一key
+    st_javascript(js_code, key=f"ls_set_{key}")
 
 # 删除localStorage指定key
 def local_storage_remove(key):
     js_code = f"localStorage.removeItem('{key}')"
-    st_javascript(js_code)
+ # ✅ 新增唯一key
+    st_javascript(js_code,key=f"ls_del_{key})
 
 # 获取当前用户全部会话列表（本地存储）
 def load_sessions():
+    # 如果会话列表已经存在内存，直接返回，减少JS调用
+    if "cached_session_list" in st.session_state:
+        return st.session_state.cached_session_list
     all_data = local_storage_get("chat_all_sessions")
     session_list = list(all_data.keys()) if isinstance(all_data, dict) else []
     session_list.sort(reverse=True)
+    st.session_state.cached_session_list = session_list
     return session_list
 
 #def get_user_uid():
