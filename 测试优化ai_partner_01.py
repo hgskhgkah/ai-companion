@@ -197,7 +197,7 @@ def generate_session_name():
 def get_user_uid():
     #给每个浏览器访客生成独立唯一ID，持久在当前标签会话
     if "user_uid" not in st.session_state:
-        st.session_state.user.uid = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+        st.session_state.user_uid = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     return st.session_state.user_uid   
 
 def save_session():
