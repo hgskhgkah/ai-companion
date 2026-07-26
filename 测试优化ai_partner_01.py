@@ -194,6 +194,12 @@ def generate_session_name():
     """跨平台兼容会话ID，规避Windows冒号非法字符"""
     return datetime.now().strftime("%Y-%m-%d_%H_%M_%S")
 
+def get_user_uid():
+    #给每个浏览器访客生成独立唯一ID，持久在当前标签会话
+    if "user_uid" not in st.session_state:
+        st.session_state.user.uid = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    return st.session_state.user_uid   
+
 def save_session():
     """防抖保存会话，空会话不生成文件，限制单会话最大50轮对话"""
     # 空会话不保存文件
@@ -214,7 +220,9 @@ def save_session():
         }
         if len(session_data["messages"]) > 50:
             session_data["messages"] = session_data["messages"][-50:]
-        session_dir = "sessions"
+        #区分用户文件夹
+        user_uid = get_user_uid()
+        session_dir = os.path.join("sessions", user_uid)
         if not os.path.exists(session_dir):
             os.makedirs(session_dir)
         file_path = os.path.join(session_dir, f"{st.session_state.current_session}.json")
@@ -227,7 +235,8 @@ def save_session():
 def load_sessions():
     """读取全部历史会话，倒序排序，修复原循环提前return致命BUG"""
     session_list = []
-    session_dir = "sessions"
+    user_uid = get_user_uid()
+    session_dir = os.path.join("sessions", user_uid)
     if os.path.exists(session_dir):
         file_list = os.listdir(session_dir)
         for filename in file_list:
@@ -240,7 +249,8 @@ def load_sessions():
 def load_session(session_name):
     """加载会话，损坏文件自动兜底恢复默认配置"""
     try:
-        file_path = os.path.join("sessions", f"{session_name}.json")
+        user_uid = get_user_uid()
+        file_path = os.path.join("sessions",user_uid, f"{session_name}.json")
         if not os.path.exists(file_path):
             st.error("目标会话文件不存在")
             return
@@ -262,7 +272,8 @@ def load_session(session_name):
 def delete_session(session_name):
     """删除会话，删除当前会话后不自动保存空文件"""
     try:
-        file_path = os.path.join("sessions", f"{session_name}.json")
+        user_uid = get_user_uid()
+        file_path = os.path.join("sessions",user_uid, f"{session_name}.json")
         if os.path.exists(file_path):
             os.remove(file_path)
             if session_name == st.session_state.current_session:
@@ -310,6 +321,8 @@ if 'last_save_time' not in st.session_state:
     st.session_state.last_save_time = 0
 if 'session_has_content' not in st.session_state:
     st.session_state.session_has_content = False  # 标记当前会话是否有实际内容
+if "user_uid" not in st.session_state:
+    get_user_uid()
 
 # ===================== 全局前置密钥校验 =====================
 #api_key = os.environ.get('DEEPSEEK_API_KEY')
@@ -363,7 +376,9 @@ with st.sidebar:
     for idx, session in enumerate(session_list):
         col1, col2 = st.columns([4, 1], gap="small")
         with col1:
-            is_active = st.session_state.current_session == session
+            current_sess = st.session_state.current_session.strip()
+            sess_name = session.strip()
+            is_active = current_sess == sess_name
             btn_type = "primary" if is_active else "secondary"
             if st.button(f"🐋 {session}", width="stretch", key=f"load_{idx}", type=btn_type):
                 load_session(session)
