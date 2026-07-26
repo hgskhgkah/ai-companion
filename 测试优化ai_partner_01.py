@@ -11,7 +11,7 @@ from streamlit_javascript import st_javascript
 # 开发调试开关
 DEBUG_MODE = os.environ.get("DEBUG", "True") == "True"
 if DEBUG_MODE:
-   # print("-------》重新执行此文件，渲染展示页面")
+    print("-------》重新执行此文件，渲染展示页面")
 
 # ===================== 页面全局基础配置 =====================
 st.set_page_config(
